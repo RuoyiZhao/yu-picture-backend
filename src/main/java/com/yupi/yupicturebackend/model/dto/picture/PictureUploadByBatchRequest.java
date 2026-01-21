@@ -37,8 +37,4 @@ public class PictureUploadByBatchRequest implements Serializable {
     private String namePrefix;
 
 
-
-
-
-
 }

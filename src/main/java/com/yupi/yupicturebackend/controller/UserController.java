@@ -4,6 +4,7 @@ package com.yupi.yupicturebackend.controller;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yupi.yupicturebackend.annotation.AuthCheck;
+import com.yupi.yupicturebackend.annotation.LoginCheck;
 import com.yupi.yupicturebackend.common.BaseResponse;
 import com.yupi.yupicturebackend.common.DeleteRequest;
 import com.yupi.yupicturebackend.common.ResultUtils;
@@ -37,25 +38,33 @@ public class UserController {
     @PostMapping("/register")
     public BaseResponse<Long> userRegister(@RequestBody UserRegisterRequest userRegisterRequest) {
 
+        // 判断前端传入的注册参数是否为空
         ThrowUtils.throwIf(userRegisterRequest == null, ErrorCode.SYSTEM_ERROR);
 
+        // 取出参数
         String userAccount = userRegisterRequest.getUserAccount();
         String userPassword = userRegisterRequest.getUserPassword();
         String checkPassword = userRegisterRequest.getCheckPassword();
 
+        // 调用注册方法
         long result = userService.userRegister(userAccount, userPassword, checkPassword);
+        // 返回注册用户 id
         return ResultUtils.success(result);
     }
 
     @PostMapping("/login")
     public BaseResponse<LoginUserVO> userLogin(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request) {
 
+        // 判断前端传入的登录是否为空
         ThrowUtils.throwIf(userLoginRequest == null, ErrorCode.SYSTEM_ERROR);
 
+        // 取出参数
         String userAccount = userLoginRequest.getUserAccount();
         String userPassword = userLoginRequest.getUserPassword();
 
+        // 调用登录方法
         LoginUserVO loginUserVO = userService.userLogin(userAccount, userPassword, request);
+        // 返回登录用户 loginUserVO 对象
         return ResultUtils.success(loginUserVO);
     }
 
@@ -63,11 +72,14 @@ public class UserController {
      * 获取当前登录用户
      * @return
      */
+    @LoginCheck
     @GetMapping("/get/login")
     public BaseResponse<LoginUserVO> getLoginUser(HttpServletRequest request) {
 
+        // 调用获取登录用户方法
         User loginUser = userService.getLoginUser(request);
 
+        // 返回当前登录用户 loginUserVO 对象
         return ResultUtils.success(userService.getLoginUserVO(loginUser));
     }
 
@@ -79,8 +91,10 @@ public class UserController {
     @PostMapping("/logout")
     public BaseResponse<Boolean> userLogout(HttpServletRequest request) {
 
+        // 调用注销方法
         boolean result = userService.userLogout(request);
 
+        // 返回是否注销成功
         return ResultUtils.success(result);
     }
 
@@ -132,6 +146,7 @@ public class UserController {
      * @return
      */
     @GetMapping("/get/vo")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<UserVO> getUserVOById(long id) {
 
         BaseResponse<User> response = getUserById(id);
