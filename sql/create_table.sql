@@ -102,7 +102,7 @@ ALTER TABLE picture
 
 -- 支持空间类型，添加新列
 alter table space
-    add column spaceType int default 0 not null comment'空间类型：0-私有 1-团队'
+    add column spaceType int default 0 not null comment'空间类型：0-私有 1-团队';
 
 create index idx_spaceType on space (spaceType);
 
