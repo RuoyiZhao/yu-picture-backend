@@ -19,6 +19,7 @@ spring:
     host: 127.0.0.1
     port: 6379
     timeout: 5000
+    #password: "0115"
 
   #开放更大的文件上传体积
   servlet:
