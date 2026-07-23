@@ -36,6 +36,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -45,6 +46,8 @@ import java.awt.*;
 import java.io.IOException;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.stream.Collectors;
 
 /**
@@ -76,6 +79,11 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
     @Resource
     private AliyunAiApi aliyunAiApi;
+
+    @Resource
+    private ExecutorService pictureThreadPool;
+    @Autowired
+    private ExecutorService pictureUploadExecutor;
 
     @Override
     public void validPicture(Picture picture) {
@@ -489,6 +497,100 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
 
         return uploadCount;
+    }
+
+    @Override
+    public Integer uploadPictureByBatchConcurrent(PictureUploadByBatchRequest pictureUploadByBatchRequest, User loginUser) {
+
+        // 校验参数
+        String searchText = pictureUploadByBatchRequest.getSearchText();
+        Integer count = pictureUploadByBatchRequest.getCount();
+        String namePrefix = pictureUploadByBatchRequest.getNamePrefix();
+        ThrowUtils.throwIf(count > 30, ErrorCode.PARAMS_ERROR, "抓取数量最多30条");
+
+        // 名称前缀默认为搜索关键词
+        if(StrUtil.isBlank(namePrefix)) {
+            namePrefix = searchText;
+
+        }
+
+        // 抓取内容
+        String fetchUrl = String.format("https://cn.bing.com/images/async?q=%s&mmasync=1", searchText);
+        Document document;
+        try {
+            document = Jsoup.connect(fetchUrl).get();
+        } catch (IOException e) {
+            log.error("获取页面失败", e);
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "获取页面失败");
+        }
+
+
+        // 解析内容
+        Element div = document.getElementsByClass("dgControl").first();
+        if(ObjUtil.isEmpty(div)) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "获取元素失败");
+        }
+        Elements imgElementList = div.select("img.mimg");
+
+        List<CompletableFuture<Boolean>> futureList = new ArrayList<>();
+
+        int taskIndex = 0;
+
+        for(Element imgElement : imgElementList) {
+
+            if(taskIndex >= count) {
+                break;
+            }
+
+            String fileUrl = imgElement.attr("src");
+            if(StrUtil.isBlank(fileUrl)) {
+                continue;
+            }
+
+            int questionMarkIndex = fileUrl.indexOf("?");
+            if(questionMarkIndex > -1) {
+                fileUrl = fileUrl.substring(0, questionMarkIndex);
+            }
+
+            final String finalFileUrl = fileUrl;
+            final String picName = namePrefix + (taskIndex + 1);
+
+            // 创建异步任务
+            CompletableFuture<Boolean> future = CompletableFuture.supplyAsync(() -> {
+
+                PictureUploadRequest pictureUploadRequest = new PictureUploadRequest();
+                pictureUploadRequest.setFileUrl(finalFileUrl);
+                pictureUploadRequest.setPicName(picName);
+
+                try {
+                    PictureVO pictureVO = this.uploadPicture(finalFileUrl, pictureUploadRequest, loginUser);
+
+                    log.info("图片上传成功，id={}", pictureVO.getId());
+                    return true;
+                } catch (Exception e) {
+                    log.error("图片上传失败，url={}", finalFileUrl, e);
+                    return false;
+                }
+
+
+            }, pictureUploadExecutor);
+
+            futureList.add(future);
+            taskIndex++;
+        }
+
+        // 等所有 CompletableFuture 都执行完，再继续往下走。
+        CompletableFuture.allOf(
+                futureList.toArray(new CompletableFuture[0])
+        ).join();
+
+        long successCount = futureList.stream()
+                .map(CompletableFuture::join)
+                .filter(Boolean::booleanValue)
+                .count();
+
+        return (int) successCount;
+
     }
 
 

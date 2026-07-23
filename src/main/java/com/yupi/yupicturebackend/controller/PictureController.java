@@ -423,6 +423,17 @@ public class PictureController {
         return ResultUtils.success(uploadCount);
     }
 
+    @PostMapping("/upload/batch/concurrent")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<Integer> uploadPictureByBatchConcurrent(@RequestBody PictureUploadByBatchRequest pictureUploadByBatchRequest,
+                                                      HttpServletRequest request) {
+
+        ThrowUtils.throwIf(pictureUploadByBatchRequest == null, ErrorCode.PARAMS_ERROR);
+        User loginUser = userService.getLoginUser(request);
+        int uploadCount = pictureService.uploadPictureByBatchConcurrent(pictureUploadByBatchRequest, loginUser);
+        return ResultUtils.success(uploadCount);
+    }
+
     /**
      * 以图搜图
      * @param searchPictureByPictureRequest
