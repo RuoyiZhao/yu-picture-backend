@@ -255,6 +255,44 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
 
     @Override
+    public PictureVO uploadPictureNewVersion(Object inputSource, PictureUploadRequest pictureUploadRequest, User loginUser) {
+
+        // 1. 登录校验
+        validateLoginUser(loginUser);
+
+        // 2. 获取空间 （包含空间权限，额度校验）
+        Space space = checkAndGetSpace(pictureUploadRequest, loginUser);
+
+        // 3. 获取旧图片（更新时）
+        Picture oldPicture = checkAndGetOldPicture(pictureUploadRequest, loginUser);
+
+        // 4. 修正 spaceId（更新图片时保持空间一致）
+        Long spaceId = determineSpaceId(pictureUploadRequest.getSpaceId(), oldPicture);
+
+        // 5. 构造上传路径
+        String uploadPath = buildUploadPath(spaceId, loginUser);
+
+        // 6. 上传图片
+        UploadPictureResult uploadResult = uploadPictureToCos(inputSource, uploadPath);
+
+        // 7. 构造 Picture
+        Picture picture = buildPictureEntity(
+                uploadResult,
+                pictureUploadRequest,
+                loginUser,
+                spaceId,
+                oldPicture
+        );
+
+        // 8. 保存数据库
+        savePictureWithTransaction(picture, oldPicture, spaceId);
+
+        return PictureVO.objToVo(picture);
+
+    }
+
+
+    @Override
     public PictureVO getPictureVO(Picture picture, HttpServletRequest request) {
         // 对象转封装类
         PictureVO pictureVO = PictureVO.objToVo(picture);
@@ -816,6 +854,214 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
 
 
+    }
+
+
+    /**
+     * 登录校验
+     * @param loginUser
+     */
+    private void validateLoginUser(User loginUser) {
+        ThrowUtils.throwIf(loginUser == null, ErrorCode.NO_AUTH_ERROR);
+    }
+
+    /**
+     * 空间校验
+     * @param pictureUploadRequest
+     * @param loginUser
+     * @return
+     */
+    private Space checkAndGetSpace(PictureUploadRequest pictureUploadRequest, User loginUser) {
+
+        // 获取空间参数
+        Long spaceId = pictureUploadRequest.getSpaceId();
+
+        // 如果是公共图库里的图片，则没有限制要求
+        if(spaceId == null) {
+            return null;
+        }
+
+        // 如果是私人空间或者团队空间，需要进行配额校验
+        Space space = spaceService.getById(spaceId);
+        ThrowUtils.throwIf(space == null, ErrorCode.PARAMS_ERROR, "空间不存在");
+
+        // 配额校验
+        if (space.getTotalCount() >= space.getMaxCount()) {
+            throw new BusinessException(
+                    ErrorCode.SYSTEM_ERROR,
+                    "空间条数不足");
+        }
+
+        if (space.getTotalSize() >= space.getMaxSize()) {
+            throw new BusinessException(
+                    ErrorCode.SYSTEM_ERROR,
+                    "空间大小不足");
+        }
+
+        return space;
+    }
+
+    /**
+     * 获取旧图片
+     * @param pictureUploadRequest
+     * @param loginUser
+     * @return
+     */
+    private Picture checkAndGetOldPicture(PictureUploadRequest pictureUploadRequest, User loginUser) {
+
+        // 获取上传图片id
+        Long pictureId = pictureUploadRequest.getId();
+
+        // 如果图片id为 null，表示为新增图片
+        if(pictureId == null) {
+            return null;
+        }
+
+        // 如果图片id不为 null，表示更新数据库里已经存在的图片
+        Picture oldPicture = this.getById(pictureId);
+        ThrowUtils.throwIf(oldPicture == null, ErrorCode.NOT_FOUND_ERROR, "图片不存在");
+
+        return oldPicture;
+    }
+
+    /**
+     * 处理 SpaceId
+     * @param requestSpaceId
+     * @param oldPicture
+     * @return
+     */
+    private Long determineSpaceId(Long requestSpaceId, Picture oldPicture) {
+
+        // 表示为新增图片
+        if(oldPicture == null) {
+            return requestSpaceId;
+        }
+
+        // 更新图片，而且是公共图库的图片，返回老图的 spaceId
+        if(requestSpaceId == null) {
+            return oldPicture.getSpaceId();
+        }
+
+        if(ObjUtil.notEqual(requestSpaceId, oldPicture.getSpaceId())) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,"空间 id 不一致");
+        }
+
+        // 更新图片，而且是私人空间或团队空间的图片，返回老图的 spaceId
+        return requestSpaceId;
+    }
+
+
+    /**
+     * 上传路径
+     * @param spaceId
+     * @param loginUser
+     * @return
+     */
+    private String buildUploadPath(Long spaceId, User loginUser) {
+
+        if (spaceId == null) {
+            return String.format(
+                    "/public/%s",
+                    loginUser.getId());
+        }
+
+        return String.format("/space/%s", spaceId);
+    }
+
+    /**
+     * 上传 COS
+     * @param inputSource
+     * @param uploadPath
+     * @return
+     */
+    private UploadPictureResult uploadPictureToCos(Object inputSource, String uploadPath) {
+
+        PictureUploadTemplate template = filePictureUpload;
+
+        if (inputSource instanceof String) {
+            template = urlPictureUpload;
+        }
+
+        return template.uploadPicture(inputSource, uploadPath);
+    }
+
+    /**
+     * 构造 Picture
+     * @param result
+     * @param request
+     * @param loginUser
+     * @param spaceId
+     * @param oldPicture
+     * @return
+     */
+    private Picture buildPictureEntity(UploadPictureResult result, PictureUploadRequest request,
+            User loginUser,
+            Long spaceId,
+            Picture oldPicture) {
+
+        Picture picture = new Picture();
+        picture.setSpaceId(spaceId);
+        picture.setUrl(result.getUrl());
+
+        String picName = result.getName();
+
+        if (StrUtil.isNotBlank(request.getPicName())) {
+            picName = request.getPicName();
+        }
+
+        picture.setName(picName);
+        picture.setPicSize(result.getPicSize());
+        picture.setPicWidth(result.getPicWidth());
+        picture.setPicHeight(result.getPicHeight());
+        picture.setPicScale(result.getPicScale());
+        picture.setPicFormat(result.getPicFormat());
+        picture.setPicColor(result.getPicColor());
+        picture.setUserId(loginUser.getId());
+        fillReviewParams(picture, loginUser);
+
+        if (oldPicture != null) {
+
+            picture.setId(oldPicture.getId());
+
+            picture.setEditTime(new Date());
+        }
+
+        return picture;
+    }
+
+    /**
+     * 更新数据库，开启事务
+     * @param picture
+     * @param oldPicture
+     * @param spaceId
+     */
+    private void savePictureWithTransaction(Picture picture, Picture oldPicture, Long spaceId) {
+
+        transactionTemplate.execute(status -> {
+
+            boolean result;
+
+            if (oldPicture == null) {
+                result = save(picture);
+            } else {
+                result = updateById(picture);
+            }
+
+            ThrowUtils.throwIf(!result, ErrorCode.SYSTEM_ERROR, "保存图片失败");
+
+            if (spaceId != null) {
+                boolean update =
+                        spaceService.lambdaUpdate()
+                                .eq(Space::getId, spaceId)
+                                .setSql("totalSize = totalSize + " + picture.getPicSize())
+                                .setSql("totalCount = totalCount + 1")
+                                .update();
+
+                ThrowUtils.throwIf(!update, ErrorCode.SYSTEM_ERROR, "额度更新失败");
+            }
+
+            return null;
+        });
     }
 
 }

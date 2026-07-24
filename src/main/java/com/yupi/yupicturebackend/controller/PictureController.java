@@ -87,6 +87,13 @@ public class PictureController {
             .build();
 
 
+    /**
+     * 通过本地文件上传图片
+     * @param multipartFile
+     * @param pictureUploadRequest
+     * @param request
+     * @return
+     */
     @PostMapping("/upload")
     @SaSpaceCheckPermission(value = SpaceUserPermissionConstant.PICTURE_UPLOAD)
     //@AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -97,7 +104,10 @@ public class PictureController {
 
         User loginUser = userService.getLoginUser(request);
 
-        PictureVO pictureVO = pictureService.uploadPicture(multipartFile, pictureUploadRequest, loginUser);
+        //PictureVO pictureVO = pictureService.uploadPicture(multipartFile, pictureUploadRequest, loginUser);
+
+        PictureVO pictureVO = pictureService.uploadPictureNewVersion(multipartFile, pictureUploadRequest, loginUser);
+
         return ResultUtils.success(pictureVO);
     }
 
@@ -118,7 +128,10 @@ public class PictureController {
 
         String fileUrl = pictureUploadRequest.getFileUrl();
 
-        PictureVO pictureVO = pictureService.uploadPicture(fileUrl, pictureUploadRequest, loginUser);
+        //PictureVO pictureVO = pictureService.uploadPicture(fileUrl, pictureUploadRequest, loginUser);
+
+        PictureVO pictureVO = pictureService.uploadPictureNewVersion(fileUrl, pictureUploadRequest, loginUser);
+
         return ResultUtils.success(pictureVO);
     }
 

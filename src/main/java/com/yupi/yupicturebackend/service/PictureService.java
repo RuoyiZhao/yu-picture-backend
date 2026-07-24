@@ -38,6 +38,8 @@ public interface PictureService extends IService<Picture> {
                             User loginUser);
 
 
+    PictureVO uploadPictureNewVersion(Object inputSource, PictureUploadRequest pictureUploadRequest, User loginUser);
+
     /**
      * 获取图片包装类 （单条）
      * @param picture
