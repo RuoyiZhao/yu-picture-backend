@@ -1,5 +1,6 @@
 package com.yupi.yupicturebackend.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yupi.yupicturebackend.model.dto.space.SpaceAddRequest;
@@ -55,7 +56,7 @@ public interface SpaceService extends IService<Space> {
      * @param spaceQueryRequest
      * @return
      */
-    QueryWrapper<Space> getQueryWrapper(SpaceQueryRequest spaceQueryRequest);
+    LambdaQueryWrapper<Space> getQueryWrapper(SpaceQueryRequest spaceQueryRequest);
 
 
     /**
