@@ -76,6 +76,8 @@ public class PictureController {
     @Resource
     private SpaceUserAuthManager spaceUserAuthManager;
 
+    private static final String CACHE_NULL_VALUE = "null";
+
     /**
      * 本地缓存
      */
@@ -349,6 +351,13 @@ public class PictureController {
         ValueOperations<String, String> opsForValue = stringRedisTemplate.opsForValue();
         cachedValue = opsForValue.get(cacheKey);
         if(cachedValue != null) {
+
+            // 空值缓存，避免缓存穿透
+            if(CACHE_NULL_VALUE.equals(cachedValue)) {
+                return ResultUtils.success(new Page<>());
+            }
+
+
             // 如果缓存命中，更新本地缓存，返回结果
             LOCAL_CACHE.put(cacheKey, cachedValue);
             Page<PictureVO> cachedPage = JSONUtil.toBean(cachedValue, Page.class);

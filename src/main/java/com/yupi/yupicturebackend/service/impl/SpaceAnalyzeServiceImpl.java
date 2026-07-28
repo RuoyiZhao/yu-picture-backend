@@ -90,7 +90,7 @@ public class SpaceAnalyzeServiceImpl extends ServiceImpl<SpaceMapper, Space>
             // 获取空间信息
             Space space = spaceService.getById(spaceId);
             ThrowUtils.throwIf(space == null, ErrorCode.PARAMS_ERROR, "空间不存在");
-            // 校验权限，仅管理员可以访问
+            // 校验权限，仅管理员或者空间创建者可以访问
             checkSpaceAnalyzeAuth(spaceUsageAnalyzeRequest, loginUser);
             // 封装返回结果
             SpaceUsageAnalyzeResponse spaceUsageAnalyzeResponse = new SpaceUsageAnalyzeResponse();
