@@ -5,20 +5,32 @@ import cn.hutool.core.util.URLUtil;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import cn.hutool.http.HttpStatus;
+import cn.hutool.json.JSONArray;
+import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.yupi.yupicturebackend.api.imagesearch.model.ImageSearchResult;
 import com.yupi.yupicturebackend.exception.BusinessException;
 import com.yupi.yupicturebackend.exception.ErrorCode;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 
+import javax.annotation.Resource;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * 获取以图搜图页面地址
  */
 @Slf4j
+@RequiredArgsConstructor
 public class GetImagePageUrlApi {
+
+
 
     public static String getImagePageUrl(String imageUrl){
 
@@ -74,10 +86,10 @@ public class GetImagePageUrlApi {
     }
 
     public static void main(String[] args) {
-        // 测试以图搜图功能
-        String imageUrl = "https://contents.mediadecathlon.com/p2705093/k$9b16b854527860fc142bca83039fc731/7-%E8%99%9F%E7%B1%83%E7%90%83-bt500-%E6%A3%95%E8%89%B2-fiba-tarmak-8648082.jpg?f=1920x0&format=auto";
-        String imageResultUrl= getImagePageUrl(imageUrl);
 
+        // 测试以图搜图功能
+        String imageUrl = "https://contents.mediadecathlon.com/p2705093/k$9b16b854527860fc142bca83039fc731/7-%E8%99%9F%E7%B1%83%E7%90%83-bt500-%E6%A3%95%E8%89%B2-fiba-tarmak-8648082.jpg?";
+        String imageResultUrl= getImagePageUrl(imageUrl);
         System.out.println(imageResultUrl);
 
     }

@@ -13,6 +13,7 @@ import com.yupi.yupicturebackend.api.aliyunai.model.CreateOutPaintingTaskRequest
 import com.yupi.yupicturebackend.api.aliyunai.model.CreateOutPaintingTaskResponse;
 import com.yupi.yupicturebackend.api.aliyunai.model.GetOutPaintingTaskResponse;
 import com.yupi.yupicturebackend.api.imagesearch.ImageSearchApiFacade;
+import com.yupi.yupicturebackend.api.imagesearch.bingsearch.ImageSearchByBing;
 import com.yupi.yupicturebackend.api.imagesearch.model.ImageSearchResult;
 import com.yupi.yupicturebackend.common.BaseResponse;
 import com.yupi.yupicturebackend.common.DeleteRequest;
@@ -470,7 +471,11 @@ public class PictureController {
         Picture picture = pictureService.getById(pictureId);
         ThrowUtils.throwIf(picture == null, ErrorCode.PARAMS_ERROR);
 
-        List<ImageSearchResult> resultList = ImageSearchApiFacade.searchImage(picture.getUrl());
+        // 硬编码问题，百度搜索过期失败
+        //List<ImageSearchResult> resultList = ImageSearchApiFacade.searchImage(picture.getUrl());
+
+        // 使用 bing 搜索引擎以图搜图，提高成功率
+        List<ImageSearchResult> resultList = ImageSearchByBing.getSearchResultUrl(picture.getUrl());
 
         return ResultUtils.success(resultList);
     }
