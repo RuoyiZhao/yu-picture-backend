@@ -3,7 +3,10 @@ package com.yupi.yupicturebackend.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.StringUtils;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yupi.yupicturebackend.exception.BusinessException;
@@ -221,8 +224,13 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     }
 
     @Override
-    public QueryWrapper<Space> getQueryWrapper(SpaceQueryRequest spaceQueryRequest) {
-        QueryWrapper<Space> queryWrapper = new QueryWrapper<>();
+    public LambdaQueryWrapper<Space> getQueryWrapper(SpaceQueryRequest spaceQueryRequest) {
+
+//        // 动态查询构造条件
+//        QueryWrapper<Space> queryWrapper = new QueryWrapper<>();
+
+        // 使用 lambdaquerywrapper 构造查询条件，解决硬编码问题
+        LambdaQueryWrapper<Space> queryWrapper = new LambdaQueryWrapper<>();
 
         if(spaceQueryRequest == null) {
             return queryWrapper;
@@ -237,17 +245,54 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         String sortField = spaceQueryRequest.getSortField();
         String sortOrder = spaceQueryRequest.getSortOrder();
 
-        // 拼接查询条件
-        queryWrapper.eq(ObjUtil.isNotEmpty(id), "id", id);
-        queryWrapper.eq(ObjUtil.isNotEmpty(userId), "userId", userId);
-        queryWrapper.like(StrUtil.isNotEmpty(spaceName), "spaceName", spaceName);
-        queryWrapper.eq(ObjUtil.isNotEmpty(spaceLevel), "spaceLevel", spaceLevel);
-        queryWrapper.eq(ObjUtil.isNotEmpty(spaceType), "spaceType", spaceType);
+//        // 拼接查询条件
+//        queryWrapper.eq(ObjUtil.isNotEmpty(id), "id", id);
+//        queryWrapper.eq(ObjUtil.isNotEmpty(userId), "userId", userId);
+//        queryWrapper.like(StrUtil.isNotEmpty(spaceName), "spaceName", spaceName);
+//        queryWrapper.eq(ObjUtil.isNotEmpty(spaceLevel), "spaceLevel", spaceLevel);
+//        queryWrapper.eq(ObjUtil.isNotEmpty(spaceType), "spaceType", spaceType);
+
+        // 拼接查询条件 (使用 Lambda 方法引用，避免硬编码，自动处理列名映射)
+        queryWrapper.eq(id != null, Space::getId, id);
+        queryWrapper.eq(userId != null, Space::getUserId, userId);
+        queryWrapper.like(StrUtil.isNotBlank(spaceName), Space::getSpaceName, spaceName);
+        queryWrapper.eq(spaceLevel != null, Space::getSpaceLevel, spaceLevel);
+        queryWrapper.eq(spaceType != null, Space::getSpaceType, spaceType);
 
 
 
-        // 排序
-        queryWrapper.orderBy(StrUtil.isNotBlank(sortField), sortOrder.equals("ascend"),  sortField);
+//        // 排序
+//        queryWrapper.orderBy(StrUtil.isNotBlank(sortField), sortOrder.equals("ascend"),  sortField);
+
+        // 排序优化：修复潜在的 NPE，并增加默认排序逻辑
+        if (StrUtil.isNotBlank(sortField)) {
+            // 常量写在前面，避免 sortOrder 为 null 导致的 NPE
+            boolean isAsc = "ascend".equals(sortOrder);
+
+            // 1. 白名单校验与 Lambda 方法引用映射（防止 SQL 注入 + 解决编译报错）
+            SFunction<Space, ?> sortColumn = null;
+            if ("id".equals(sortField)) {
+                sortColumn = Space::getId;
+            } else if ("spaceLevel".equals(sortField)) {
+                sortColumn = Space::getSpaceLevel;
+            } else if ("createTime".equals(sortField)) {
+                sortColumn = Space::getCreateTime;
+            }
+
+            // 2. 只有匹配到合法字段时才排序
+            if (sortColumn != null) {
+                queryWrapper.orderBy(true, isAsc, sortColumn);
+            }
+            else {
+                // 匹配不到合法排序字段，回退到默认排序
+                queryWrapper.orderByDesc(Space::getCreateTime);
+            }
+
+        }
+        else {
+            // 默认排序：按创建时间倒序（推荐业务中加上默认排序）
+            queryWrapper.orderByDesc(Space::getCreateTime);
+        }
 
         return queryWrapper;
     }
@@ -278,7 +323,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     @Override
     public void checkSpaceAuth(User loginUser, Space space) {
         // 仅本人或者管理员可删除
-        if(!space.getId().equals(loginUser.getId()) && !userService.isAdmin(loginUser)) {
+        if(!space.getUserId().equals(loginUser.getId()) && !userService.isAdmin(loginUser)) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
     }

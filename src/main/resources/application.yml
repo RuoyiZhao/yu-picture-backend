@@ -19,6 +19,7 @@ spring:
     host: 127.0.0.1
     port: 6379
     timeout: 5000
+    #password: "0115"
 
   #开放更大的文件上传体积
   servlet:
@@ -94,6 +95,10 @@ cos:
 # 阿里云 AI 配置
 aliYunAi:
   apiKey: sk-b6482e9e73b74e7b8e0d99000e22d370
+
+# 搜索网站 api 配置
+serpapi:
+  api-key: 22c832d4e735522e430b1dd19ca1ba3aad635c7d81e99fc67381729b867a002b
 
 
 

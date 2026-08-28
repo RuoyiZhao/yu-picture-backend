@@ -13,6 +13,7 @@ import com.yupi.yupicturebackend.api.aliyunai.model.CreateOutPaintingTaskRequest
 import com.yupi.yupicturebackend.api.aliyunai.model.CreateOutPaintingTaskResponse;
 import com.yupi.yupicturebackend.api.aliyunai.model.GetOutPaintingTaskResponse;
 import com.yupi.yupicturebackend.api.imagesearch.ImageSearchApiFacade;
+import com.yupi.yupicturebackend.api.imagesearch.bingsearch.ImageSearchByBing;
 import com.yupi.yupicturebackend.api.imagesearch.model.ImageSearchResult;
 import com.yupi.yupicturebackend.common.BaseResponse;
 import com.yupi.yupicturebackend.common.DeleteRequest;
@@ -76,6 +77,8 @@ public class PictureController {
     @Resource
     private SpaceUserAuthManager spaceUserAuthManager;
 
+    private static final String CACHE_NULL_VALUE = "null";
+
     /**
      * 本地缓存
      */
@@ -87,6 +90,13 @@ public class PictureController {
             .build();
 
 
+    /**
+     * 通过本地文件上传图片
+     * @param multipartFile
+     * @param pictureUploadRequest
+     * @param request
+     * @return
+     */
     @PostMapping("/upload")
     @SaSpaceCheckPermission(value = SpaceUserPermissionConstant.PICTURE_UPLOAD)
     //@AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -97,7 +107,10 @@ public class PictureController {
 
         User loginUser = userService.getLoginUser(request);
 
-        PictureVO pictureVO = pictureService.uploadPicture(multipartFile, pictureUploadRequest, loginUser);
+        //PictureVO pictureVO = pictureService.uploadPicture(multipartFile, pictureUploadRequest, loginUser);
+
+        PictureVO pictureVO = pictureService.uploadPictureNewVersion(multipartFile, pictureUploadRequest, loginUser);
+
         return ResultUtils.success(pictureVO);
     }
 
@@ -118,7 +131,10 @@ public class PictureController {
 
         String fileUrl = pictureUploadRequest.getFileUrl();
 
-        PictureVO pictureVO = pictureService.uploadPicture(fileUrl, pictureUploadRequest, loginUser);
+        //PictureVO pictureVO = pictureService.uploadPicture(fileUrl, pictureUploadRequest, loginUser);
+
+        PictureVO pictureVO = pictureService.uploadPictureNewVersion(fileUrl, pictureUploadRequest, loginUser);
+
         return ResultUtils.success(pictureVO);
     }
 
@@ -336,6 +352,13 @@ public class PictureController {
         ValueOperations<String, String> opsForValue = stringRedisTemplate.opsForValue();
         cachedValue = opsForValue.get(cacheKey);
         if(cachedValue != null) {
+
+            // 空值缓存，避免缓存穿透
+            if(CACHE_NULL_VALUE.equals(cachedValue)) {
+                return ResultUtils.success(new Page<>());
+            }
+
+
             // 如果缓存命中，更新本地缓存，返回结果
             LOCAL_CACHE.put(cacheKey, cachedValue);
             Page<PictureVO> cachedPage = JSONUtil.toBean(cachedValue, Page.class);
@@ -423,6 +446,17 @@ public class PictureController {
         return ResultUtils.success(uploadCount);
     }
 
+    @PostMapping("/upload/batch/concurrent")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<Integer> uploadPictureByBatchConcurrent(@RequestBody PictureUploadByBatchRequest pictureUploadByBatchRequest,
+                                                      HttpServletRequest request) {
+
+        ThrowUtils.throwIf(pictureUploadByBatchRequest == null, ErrorCode.PARAMS_ERROR);
+        User loginUser = userService.getLoginUser(request);
+        int uploadCount = pictureService.uploadPictureByBatchConcurrent(pictureUploadByBatchRequest, loginUser);
+        return ResultUtils.success(uploadCount);
+    }
+
     /**
      * 以图搜图
      * @param searchPictureByPictureRequest
@@ -437,7 +471,11 @@ public class PictureController {
         Picture picture = pictureService.getById(pictureId);
         ThrowUtils.throwIf(picture == null, ErrorCode.PARAMS_ERROR);
 
-        List<ImageSearchResult> resultList = ImageSearchApiFacade.searchImage(picture.getUrl());
+        // 硬编码问题，百度搜索过期失败
+        //List<ImageSearchResult> resultList = ImageSearchApiFacade.searchImage(picture.getUrl());
+
+        // 使用 bing 搜索引擎以图搜图，提高成功率
+        List<ImageSearchResult> resultList = ImageSearchByBing.getSearchResultUrl(picture.getUrl());
 
         return ResultUtils.success(resultList);
     }

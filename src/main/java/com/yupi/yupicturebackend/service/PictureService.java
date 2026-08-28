@@ -38,6 +38,8 @@ public interface PictureService extends IService<Picture> {
                             User loginUser);
 
 
+    PictureVO uploadPictureNewVersion(Object inputSource, PictureUploadRequest pictureUploadRequest, User loginUser);
+
     /**
      * 获取图片包装类 （单条）
      * @param picture
@@ -75,7 +77,7 @@ public interface PictureService extends IService<Picture> {
 
 
     /**
-     * 批量抓取和创建图片
+     * 批量抓取和创建图片 (串行）
      * @param pictureUploadByBatchRequest
      * @param loginUser
      * @return
@@ -83,6 +85,14 @@ public interface PictureService extends IService<Picture> {
     Integer uploadPictureByBatch(PictureUploadByBatchRequest pictureUploadByBatchRequest,
                               User loginUser);
 
+
+    /**
+     * 批量抓取和创建图片 (CompletableFuture)
+     * @param pictureUploadByBatchRequest
+     * @param loginUser
+     * @return
+     */
+    Integer uploadPictureByBatchConcurrent(PictureUploadByBatchRequest pictureUploadByBatchRequest, User loginUser);
 
     /**
      * 删除图片
